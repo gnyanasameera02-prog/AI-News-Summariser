@@ -28,12 +28,36 @@
             <div class="slider round"></div>
         </label>
     </div>
-    <form method="POST" class="form">
-        <input type="text" name="url" id="url" required placeholder="Enter an news article URL">
-        <button type="submit">
-            <svg width="2em" height="3em" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 pointer-events-none">
-                <path d="M19.593 13.812c-.196.287-.455.53-.758.710L8.594 20.648c-1.13.679-2.591.348-3.262-.735a2.226 2.226 0 01-.25-1.772c.522-1.883.81-3.766.866-5.65a23.312 23.312 0 00-.534-5.66c-.269-1.243.558-2.484 1.845-2.77a2.396 2.396 0 011.811.308l9.88 6.251c1.09.69 1.378 2.12.643 3.193zm-1.53-1.897L8.18 5.661a.79.79 0 00-.598-.101c-.43.095-.704.508-.615.921.38 1.75.573 3.5.577 5.249l3.36.02a.76.76 0 01.771.776.804.804 0 01-.815.765l-3.361-.02a25.37 25.37 0 01-.885 5.239.738.738 0 00.083.587c.223.361.709.47 1.085.245l10.243-6.126a.81.81 0 00.253-.237.749.749 0 00-.215-1.064z" fill="currentcolor" fill-rule="evenodd"></path>
-            </svg>
+    <div class="nav-links">
+        <a href="{{ url_for('index') }}" class="active">Home</a>
+        <a href="{{ url_for('history') }}">History (7 Days)</a>
+    </div>
+
+    <form method="POST" class="form" id="summarize-form">
+        <div class="input-container">
+            <input type="text" name="url" id="url" required placeholder="Enter a news article URL">
+            <div class="url-tooltip">
+                <i class="fas fa-info-circle"></i>
+                <span class="tooltiptext">Paste a URL from any news website</span>
+            </div>
+        </div>
+        <div class="language-selector">
+            <label for="target_language">Summary Language:</label>
+            <select name="target_language" id="target_language">
+                {% for code, name in available_languages.items() %}
+                <option value="{{ code }}" {% if selected_language == code %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" id="submit-btn">
+            <span class="btn-content">
+                <svg width="2em" height="3em" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 pointer-events-none">
+                    <path d="M19.593 13.812c-.196.287-.455.53-.758.710L8.594 20.648c-1.13.679-2.591.348-3.262-.735a2.226 2.226 0 01-.25-1.772c.522-1.883.81-3.766.866-5.65a23.312 23.312 0 00-.534-5.66c-.269-1.243.558-2.484 1.845-2.77a2.396 2.396 0 011.811.308l9.88 6.251c1.09.69 1.378 2.12.643 3.193zm-1.53-1.897L8.18 5.661a.79.79 0 00-.598-.101c-.43.095-.704.508-.615.921.38 1.75.573 3.5.577 5.249l3.36.02a.76.76 0 01.771.776.804.804 0 01-.815.765l-3.361-.02a25.37 25.37 0 01-.885 5.239a.738.738 0 00.083.587c.223.361.709.47 1.085.245l10.243-6.126a.81.81 0 00.253-.237.749.749 0 00-.215-1.064z" fill="currentcolor" fill-rule="evenodd"></path>
+                </svg>
+            </span>
+            <span class="loading-spinner">
+                <i class="fas fa-spinner fa-spin"></i>
+            </span>
         </button>
     </form>
 
@@ -62,6 +86,10 @@
                         </ul>
                         <button id="readMoreBtn" onclick="toggleAuthors()">Read More</button>                    
                         <p class="date-tag">Publication Date: <time datetime="{{ publish_date }}">{{ publish_date }}</time></p>
+                        {% if original_language and original_language != selected_language %}
+                        <p class="language-info">Original language: {{ available_languages.get(original_language, original_language) }}</p>
+                        <p class="language-info">Translated to: {{ available_languages.get(selected_language, selected_language) }}</p>
+                        {% endif %}
                     </div>
                     <div class="col-2">
                         <img src="{{ top_image }}" class="top-image" alt="Top Image">
@@ -78,9 +106,14 @@
     <script>
         function toggleAuthors() {
             var authors = document.querySelectorAll(".author-list li");
-            if (authors.length < 6) {
-                var btn = document.getElementById("readMoreBtn")
-                btn.style.display = 'none'
+            var readMoreBtn = document.getElementById("readMoreBtn");
+            
+            // If there are no authors or less than 6, hide the button and return
+            if (!authors.length || authors.length < 6) {
+                if (readMoreBtn) {
+                    readMoreBtn.style.display = 'none';
+                }
+                return;
             }
         
             // Toggle the display property of additional authors starting from the 6th author
@@ -88,24 +121,28 @@
                 authors[i].classList.toggle("hidden");
             }
             
-        
             // Change the button text based on the current state
-            var readMoreBtn = document.getElementById("readMoreBtn");
-            if (authors[5].classList.contains("hidden")) {
-                readMoreBtn.textContent = "Read More";
-            } else {
-                readMoreBtn.textContent = "Read Less";
+            if (readMoreBtn) {
+                if (authors[5] && authors[5].classList.contains("hidden")) {
+                    readMoreBtn.textContent = "Read More";
+                } else {
+                    readMoreBtn.textContent = "Read Less";
+                }
             }
         }
         
         function initializeAuthors() {
-            toggleAuthors(); // Initialize the state
+            // Only call toggleAuthors if we're on a page with authors
+            if (document.querySelector(".author-list")) {
+                toggleAuthors(); // Initialize the state
+            }
         }
 
         // Correct the function to use the proper ID 'theme-toggle'
         function toggleTheme() {
             const themeStyle = document.getElementById('theme-style');
             const themeToggle = document.getElementById('theme-toggle');
+            document.body.classList.add('theme-transition');
 
             if (themeToggle.checked) {
                 themeStyle.href = "{{ url_for('static', filename='light-theme.css') }}";
@@ -114,9 +151,40 @@
                 themeStyle.href = "{{ url_for('static', filename='dark-theme.css') }}";
                 localStorage.setItem('theme', 'dark');
             }
+            
+            // Remove the transition class after the transition is complete
+            setTimeout(() => {
+                document.body.classList.remove('theme-transition');
+            }, 500);
         }
 
-        // You do not need to add another event listener since you are using 'onchange' in the HTML
+        // Form submission with loading indicator
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('summarize-form');
+            const submitBtn = document.getElementById('submit-btn');
+            
+            if (form) {
+                form.addEventListener('submit', function() {
+                    submitBtn.classList.add('loading');
+                });
+            }
+            
+            // Initialize tooltips
+            const tooltips = document.querySelectorAll('.url-tooltip');
+            tooltips.forEach(tooltip => {
+                tooltip.addEventListener('mouseenter', function() {
+                    this.querySelector('.tooltiptext').style.visibility = 'visible';
+                    this.querySelector('.tooltiptext').style.opacity = '1';
+                });
+                
+                tooltip.addEventListener('mouseleave', function() {
+                    this.querySelector('.tooltiptext').style.visibility = 'hidden';
+                    this.querySelector('.tooltiptext').style.opacity = '0';
+                });
+            });
+        });
+
+        // Theme initialization
         window.addEventListener("load", () => {
             const themeToggle = document.getElementById('theme-toggle');
             const savedTheme = localStorage.getItem('theme');
@@ -130,6 +198,16 @@
         });
 
         window.addEventListener("load", initializeAuthors);
+        
+        // Add smooth scrolling
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
     </script>
     <script src="https://kit.fontawesome.com/928fde7a55.js" crossorigin="anonymous"></script>
 </body>
